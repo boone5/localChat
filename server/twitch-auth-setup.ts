@@ -4,23 +4,14 @@
 // Requires TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET env vars (see .env).
 // Run with: node --env-file=.env server/twitch-auth-setup.ts
 
-import https from "node:https";
+import http from "node:http";
 import { exec } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 
 const PORT = 3000;
-// Twitch requires an https:// redirect URI even for localhost, so this
-// script serves the callback over TLS using a self-signed dev cert.
-// Generate one once with:
-//   openssl req -x509 -newkey rsa:2048 -keyout server/certs/localhost-key.pem \
-//     -out server/certs/localhost-cert.pem -days 825 -nodes -subj "/CN=localhost" \
-//     -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
-const REDIRECT_URI = `https://localhost:${PORT}/callback`;
+const REDIRECT_URI = `http://localhost:${PORT}/callback`;
 const SCOPE = "user:read:chat";
 const TOKEN_FILE = new URL("./twitch-token.json", import.meta.url);
-const TLS_KEY = readFileSync(new URL("./certs/localhost-key.pem", import.meta.url));
-const TLS_CERT = readFileSync(new URL("./certs/localhost-cert.pem", import.meta.url));
 
 const clientId = process.env.TWITCH_CLIENT_ID;
 const clientSecret = process.env.TWITCH_CLIENT_SECRET;
@@ -36,8 +27,8 @@ authorizeUrl.searchParams.set("redirect_uri", REDIRECT_URI);
 authorizeUrl.searchParams.set("response_type", "code");
 authorizeUrl.searchParams.set("scope", SCOPE);
 
-const server = https.createServer({ key: TLS_KEY, cert: TLS_CERT }, async (req, res) => {
-  const url = new URL(req.url ?? "/", `https://localhost:${PORT}`);
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
 
   if (url.pathname !== "/callback") {
     res.writeHead(404).end();

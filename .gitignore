@@ -17,9 +17,8 @@ pnpm-debug.log*
 .env
 .env.production
 
-# twitch oauth refresh token and local dev TLS cert
+# twitch oauth refresh token
 server/twitch-token.json
-server/certs/
 
 # macOS-specific files
 .DS_Store
