@@ -82,3 +82,23 @@ server.listen(PORT, () => {
   const openCommand = process.platform === "win32" ? `start "" "${authorizeUrl}"` : `open "${authorizeUrl}"`;
   exec(openCommand);
 });
+
+/* 
+One-time setup (do once, manually):
+  1. Register an app on the Twitch Developer Console (https://dev.twitch.tv/console) → get a Client ID (and Client Secret, needed for refreshing tokens).
+  2. Register a redirect URI — http://localhost:3000/callback (or whatever port you pick).
+  3. Write a disposable script that:
+    - Opens a local HTTP server on that port
+    - Sends you to Twitch's authorize URL with scope user:read:chat
+    - Catches the redirect, grabs the code param
+    - Exchanges the code for an access_token and refresh_token via POST https://id.twitch.tv/oauth2/token
+    - Saves the refresh_token to a local file (gitignored — it's a secret) and exits
+  4. Add that file to .gitignore before you forget.
+
+  Persistent backend (runs every time you go live):
+  5. On startup, read the saved refresh_token and exchange it for a fresh access_token (grant_type=refresh_token request) — no browser interaction needed.
+  6. Open the EventSub WebSocket to wss://eventsub.wss.twitch.tv/ws, receive session_welcome with session.id.
+  7. Subscribe via Helix — POST /helix/eventsub/subscriptions with type: "channel.chat.message", using the fresh access_token, Client-Id, and the session_id from step 6.
+  8. Handle incoming socket messages: notification (the actual chat messages, as structured JSON — map into your ViewerMessage shape), session_keepalive, and session_reconnect (Twitch asks you to reconnect to a new URL periodically — you're expected to honor it).
+  9. Handle expiry mid-run: if a Helix call ever fails with an expired-token error, refresh using the saved refresh_token (same call as step 5) and retry — don't wait for a hard failure to think about this.
+*/
