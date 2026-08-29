@@ -1,0 +1,116 @@
+---
+// OBS Browser Source page. Deliberately not wrapped in Layout.astro —
+// this needs a guaranteed transparent background so it composites over
+// the stream instead of covering it with a solid box.
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Chat Overlay</title>
+	</head>
+	<body>
+		<div id="messages"></div>
+
+		<script>
+			const MAX_MESSAGES = 50;
+			const container = document.getElementById("messages")!;
+			const source = new EventSource("http://localhost:8787/events");
+
+			// All rows sit in one flex column anchored to the bottom, so
+			// inserting a new row always shifts every existing row up by
+			// exactly the same amount: the new row's height plus this gap.
+			// No need to remeasure each existing row individually.
+			const rowGap = parseFloat(getComputedStyle(container).rowGap) || 0;
+
+			source.addEventListener("message", (event) => {
+				const viewerMessage = JSON.parse(event.data);
+				addMessage(viewerMessage);
+			});
+
+			function addMessage(viewerMessage: {
+				displayName: string;
+				text: string;
+				color: string | null;
+			}) {
+				const existingRows = [...container.children] as HTMLElement[];
+
+				const row = document.createElement("div");
+				row.className = "message";
+				row.style.opacity = "0";
+				row.style.transform = "translateY(100%)";
+
+				const username = document.createElement("span");
+				username.textContent = `${viewerMessage.displayName}: `;
+				username.style.fontWeight = "bold";
+				username.style.fontSize = "1.2em";
+				if (viewerMessage.color) username.style.color = viewerMessage.color;
+
+				const text = document.createElement("span");
+				text.textContent = viewerMessage.text;
+
+				row.append(username, text);
+				container.append(row);
+
+				// One measurement (the new row's own height), not one per
+				// existing row — that's the whole shift amount for all of them.
+				const shift = row.offsetHeight + rowGap;
+
+				// Trim old rows for memory's sake — by now they're already
+				// clipped out of view, so removing them is invisible.
+				while (container.childElementCount > MAX_MESSAGES) {
+					container.firstElementChild?.remove();
+				}
+
+				existingRows.forEach((el) => {
+					if (!el.isConnected) return;
+					el.style.transition = "none";
+					el.style.transform = `translateY(${shift}px)`;
+					requestAnimationFrame(() => {
+						el.style.transition = "transform 250ms ease";
+						el.style.transform = "";
+					});
+				});
+
+				requestAnimationFrame(() => {
+					row.style.transition = "opacity 250ms ease, transform 250ms ease";
+					row.style.opacity = "1";
+					row.style.transform = "";
+				});
+			}
+		</script>
+	</body>
+</html>
+
+<style>
+	html,
+	body {
+		margin: 0;
+		height: 100%;
+		overflow: hidden;
+		background: transparent;
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		font-size: 36px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: white;
+	}
+
+	#messages {
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		gap: 4px;
+		padding: 15px;
+		box-sizing: border-box;
+		overflow: hidden;
+		background-color: rgba(255, 255, 255, 0.15);
+	}
+
+	.message {
+		overflow-wrap: break-word;
+	}
+</style>

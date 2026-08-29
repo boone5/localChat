@@ -10,7 +10,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "chat:twitch": "node server/twitch-chat.ts",
+    "chat:twitch": "node --env-file=.env server/twitch-chat.ts",
     "twitch:auth-setup": "node --env-file=.env server/twitch-auth-setup.ts"
   },
   "dependencies": {
